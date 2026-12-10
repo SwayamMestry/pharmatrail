@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Imports{% endblock %}
+{% block content %}
+<section class="card">
+  <p class="eyebrow">Curator workspace</p>
+  <h1>Source releases & import runs</h1>
+  <p class="muted">Rows loaded is lower than rows in file because the build keeps NJ/NY physicians only, and payments only for matched
+    or pending recipient profiles.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Run</th><th>Source</th><th>Retrieved</th><th>Status</th>
+      <th class="num">Rows in file</th><th class="num">Rows loaded</th><th class="num">Seconds</th><th class="num">Errors</th></tr></thead>
+    <tbody>
+    {% for r in runs %}
+      <tr><td class="mono">#{{ r.run_id }}</td>
+        <td class="name-cell"><b>{{ r.source_name }}</b><span class="mono">{{ r.release_label }}</span></td>
+        <td class="num">{{ r.retrieved_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td><span class="pill {{ 'ok' if r.status == 'succeeded' else ('no' if r.status == 'failed' else 'wait') }}">{{ r.status }}</span></td>
+        <td class="num">{{ r.rows_seen|num }}</td><td class="num"><b>{{ r.rows_loaded|num }}</b></td>
+        <td class="num">{{ r.elapsed_seconds if r.elapsed_seconds is not none else '—' }}</td><td class="num">{{ r.errors }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+<section class="card">
+  <h2>File checksums (SHA-256)</h2>
+  <div class="table-wrap"><table>
+    <tbody>{% for r in runs %}<tr><td style="width:300px">{{ r.source_name }}</td><td class="mono" style="word-break:break-all">{{ r.sha256 }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

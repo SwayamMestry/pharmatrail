@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<section class="card">
+  <p class="eyebrow">Curator workspace</p>
+  <h1>Review audit log</h1>
+  <p class="muted">{{ icon('lock', 14) }} Append-only: a database trigger blocks every update and delete. Latest 100 entries.</p>
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>When</th><th>Curator</th><th>Profile</th><th>Change</th><th>NPI</th><th>Evidence note</th></tr></thead>
+    <tbody>
+    {% for a in rows %}
+      <tr><td class="mono">{{ a.audit_id }}</td><td class="num">{{ a.changed_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ a.email }}</td>
+        <td class="mono">#{{ a.object_key }}</td>
+        <td><span class="pill wait">{{ a.old_status }}</span> → <span class="pill {{ 'ok' if a.new_status == 'approved' else 'no' }}">{{ a.new_status }}</span></td>
+        <td class="mono">{{ a.new_npi or '—' }}</td><td class="small">{{ a.note }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">No decisions recorded yet.</div>
+  {% endif %}
+</section>
+{% endblock %}

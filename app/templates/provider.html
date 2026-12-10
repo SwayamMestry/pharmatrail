@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_macros.html" import steps, initials, icon %}
+{% block title %}{{ p.full_name }}{% endblock %}
+{% block content %}
+{{ steps(2, p.npi) }}
+<section class="card">
+  <div class="ident">
+    <div class="avatar" aria-hidden="true">{{ initials(p.full_name) }}</div>
+    <div>
+      <h1>{{ p.full_name }}</h1>
+      <p class="tags">
+        <span>{{ p.specialty_2024 }}</span><span>{{ p.state_2024 }}</span>
+        <span class="mono">NPI ••••••{{ p.npi_last4 }}</span>
+        <span>{{ p.total_claims|num }} Part D claims in 2024</span>
+      </p>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Which medication are you asking about?</h2>
+    <span class="muted">{{ drugs|length }} with published 2024 claims</span>
+  </div>
+  {% if drugs %}
+  <p class="muted">CMS publishes a drug only when the physician had 11 or more claims for it, so medications prescribed less often
+    do not appear here.</p>
+  <input class="filter" placeholder="Filter by brand or generic name" aria-label="Filter medications" oninput="
+    const q=this.value.toLowerCase();document.querySelectorAll('#drugs tbody tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q))">
+  {% set top = drugs[0].claim_count %}
+  <div class="table-wrap"><table id="drugs">
+    <thead><tr><th>Brand</th><th>Generic</th><th>Relative volume</th><th class="num">Claims</th><th></th></tr></thead>
+    <tbody>
+    {% for d in drugs %}
+      <tr><td><b>{{ d.brand_name }}</b></td><td class="muted">{{ d.generic_name }}</td>
+        <td style="width:28%"><div class="bar" aria-hidden="true" style="height:10px"><i class="strong" style="width:{{ (d.claim_count / top * 100)|round(1) }}%"></i></div></td>
+        <td class="num">{{ d.claim_count|num }}</td>
+        <td class="num"><a class="btn small ghost" href="{{ url_for('result', npi=p.npi, drug_id=d.drug_id) }}">Compare {{ icon('arrow', 14) }}</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">No single drug reached the 11-claim publication threshold for this physician, so a drug comparison is unavailable.</div>
+  {% endif %}
+</section>
+{% endblock %}

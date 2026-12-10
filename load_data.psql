@@ -1,0 +1,56 @@
+-- Loads all PharmaTrail CSVs into an empty database that already has schema.sql.
+-- Run with psql FROM THE PROJECT FOLDER (the file paths below are relative to it).
+-- Everything is one transaction: if any file fails, nothing is loaded.
+
+\set ON_ERROR_STOP on
+BEGIN;
+
+-- Source files: release 1 = Open Payments, releases 2 and 3 = Part D
+\echo Loading source_release
+\copy source_release (release_id,source_name,program_year,release_label,source_url,retrieved_at,sha256,row_count) FROM 'exports_openpayments/source_release.csv' WITH (FORMAT csv, HEADER true)
+\copy source_release (release_id,source_name,program_year,release_label,source_url,retrieved_at,sha256,row_count) FROM 'PharmaTrail_PartD_Handoff/exports/source_release.csv' WITH (FORMAT csv, HEADER true)
+
+-- Part D (loaded first: the Open Payments tables point to provider and drug)
+\echo Loading provider
+\copy provider (npi,full_name,state,specialty,nppes_release_id,match_note) FROM 'PharmaTrail_PartD_Handoff/exports/provider.csv' WITH (FORMAT csv, HEADER true)
+\echo Loading drug
+\copy drug (drug_id,source_drug_key,brand_name,generic_name,is_supported_brand) FROM 'PharmaTrail_PartD_Handoff/exports/drug.csv' WITH (FORMAT csv, HEADER true)
+\copy drug_alias (alias_id,drug_id,source_name,alias_text,source_release_id) FROM 'PharmaTrail_PartD_Handoff/exports/drug_alias.csv' WITH (FORMAT csv, HEADER true)
+\echo Loading partd_provider_year
+\copy partd_provider_year (npi,program_year,total_claims,state_2024,specialty_2024,source_release_id) FROM 'PharmaTrail_PartD_Handoff/exports/partd_provider_year.csv' WITH (FORMAT csv, HEADER true)
+\echo Loading partd_provider_drug_year
+\copy partd_provider_drug_year (npi,drug_id,program_year,claim_count,total_drug_cost,source_release_id) FROM 'PharmaTrail_PartD_Handoff/exports/partd_provider_drug_year.csv' WITH (FORMAT csv, HEADER true)
+
+-- Open Payments
+\echo Loading manufacturer
+\copy manufacturer (manufacturer_id,cms_company_id,manufacturer_name) FROM 'exports_openpayments/manufacturer.csv' WITH (FORMAT csv, HEADER true)
+\echo Loading payment
+\copy payment (payment_id,source_record_id,recipient_profile_id,recipient_npi,program_year,payment_date,amount_usd,payment_category,number_of_payments,physician_ownership,is_disputed,third_party_recipient,manufacturer_id,source_release_id) FROM 'exports_openpayments/payment.csv' WITH (FORMAT csv, HEADER true)
+\echo Loading recipient_match
+\copy recipient_match (recipient_profile_id,first_name,middle_name,last_name,city,state,specialty,matched_npi,match_status,match_method,evidence_note,reviewed_by,reviewed_at) FROM 'exports_openpayments/recipient_match.csv' WITH (FORMAT csv, HEADER true)
+\echo Loading payment_product
+\copy payment_product (payment_id,drug_id,reported_product,match_status) FROM 'exports_openpayments/payment_product.csv' WITH (FORMAT csv, HEADER true)
+
+-- The CSVs supply their own IDs, so move each ID counter past the highest one
+SELECT setval(pg_get_serial_sequence('source_release', 'release_id'), max(release_id)) FROM source_release;
+SELECT setval(pg_get_serial_sequence('drug', 'drug_id'), max(drug_id)) FROM drug;
+SELECT setval(pg_get_serial_sequence('manufacturer', 'manufacturer_id'), max(manufacturer_id)) FROM manufacturer;
+SELECT setval(pg_get_serial_sequence('payment', 'payment_id'), max(payment_id)) FROM payment;
+
+COMMIT;
+
+ANALYZE;
+
+\echo Row counts
+SELECT 'source_release' AS table_name, count(*) AS rows FROM source_release
+UNION ALL SELECT 'provider', count(*) FROM provider
+UNION ALL SELECT 'drug', count(*) FROM drug
+UNION ALL SELECT 'drug_alias', count(*) FROM drug_alias
+UNION ALL SELECT 'partd_provider_year', count(*) FROM partd_provider_year
+UNION ALL SELECT 'partd_provider_drug_year', count(*) FROM partd_provider_drug_year
+UNION ALL SELECT 'manufacturer', count(*) FROM manufacturer
+UNION ALL SELECT 'payment', count(*) FROM payment
+UNION ALL SELECT 'recipient_match', count(*) FROM recipient_match
+UNION ALL SELECT 'payment_product', count(*) FROM payment_product;
+
+SELECT pg_size_pretty(pg_database_size(current_database())) AS database_size;

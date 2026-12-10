@@ -1,0 +1,19 @@
+# Render blueprint: one free Python web service. The database lives on Neon.
+# In Render: New + > Blueprint > pick this repo, then paste the two DSNs when asked.
+services:
+  - type: web
+    name: pharmatrail
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --chdir app -w 2 --timeout 60 -b 0.0.0.0:$PORT app:app
+    healthCheckPath: /methodology
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: SECRET_KEY          # same key for every worker, so sign-ins survive
+        generateValue: true
+      - key: VIEWER_DSN          # read-only role, Neon pooled endpoint
+        sync: false
+      - key: CURATOR_DSN         # curator role, Neon pooled endpoint
+        sync: false

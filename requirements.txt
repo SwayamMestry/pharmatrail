@@ -1,0 +1,4 @@
+# Web app runtime (what the host installs)
+flask>=3.0
+psycopg2-binary>=2.9
+gunicorn>=22.0

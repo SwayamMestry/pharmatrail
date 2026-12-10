@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, initials %}
+{% block title %}Review {{ r.recipient_profile_id }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('curator_queue') }}">{{ icon('back', 16) }} Back to queue</a>
+
+<div class="grid-2 stack-gap">
+<section class="card">
+  <div class="ident" style="margin-bottom:14px">
+    <div class="avatar" aria-hidden="true">{{ initials((r.first_name or '') ~ ' ' ~ (r.last_name or '')) }}</div>
+    <div>
+      <p class="eyebrow" style="margin-bottom:2px">Open Payments profile #{{ r.recipient_profile_id }}</p>
+      <h1 style="font-size:28px">{{ r.first_name }} {{ r.middle_name or '' }} {{ r.last_name }}</h1>
+      {% set st = r.match_status %}
+      <span class="pill {{ 'ok' if st == 'approved' else ('no' if st == 'unmatched' else 'wait') }}">{{ st }}</span>
+    </div>
+  </div>
+  <table class="kv">
+    <tr><th>City, state</th><td>{{ r.city }}, {{ r.state }}</td></tr>
+    <tr><th>Specialty as reported</th><td>{{ (r.specialty or '')|replace('|', ' › ') }}</td></tr>
+    <tr><th>Payments on profile</th><td><b>{{ r.payments|num }}</b> totalling <b>{{ r.total_usd|money }}</b></td></tr>
+    {% if r.reviewed_at %}<tr><th>Last review</th><td>{{ r.reviewed_by_email }}, {{ r.reviewed_at.strftime('%Y-%m-%d %H:%M') }}<br><span class="muted">{{ r.evidence_note }}</span></td></tr>{% endif %}
+  </table>
+</section>
+
+<section class="card">
+  <h2>Proposed match</h2>
+  {% if r.matched_npi %}
+    <p><b>{{ r.proposed_name }}</b><br><span class="muted">{{ r.proposed_specialty }} · {{ r.proposed_state }} ·
+      <span class="mono">{{ r.matched_npi }}</span></span></p>
+    <p class="muted">This NPI is written on the payment record itself.</p>
+    {% if r.evidence_note and not r.reviewed_at %}<div class="callout">{{ icon('alert') }}<div><b>Held for review:</b> {{ r.evidence_note }}.
+      Check that it is the same person (e.g. a name change) before approving.</div></div>{% endif %}
+  {% else %}
+    <div class="callout">{{ icon('alert') }}<div>No NPI was reported for this profile. Use the candidates below, and confirm with an outside
+      source such as the NPPES registry.</div></div>
+  {% endif %}
+</section>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>Possible physicians in the Part D data</h2><span class="muted">same last name</span></div>
+  {% if candidates %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Specialty</th><th>State</th><th>NPI</th><th>Signals</th><th></th></tr></thead>
+    <tbody>
+    {% for c in candidates %}
+      <tr {% if c.npi == r.matched_npi %}class="hl"{% endif %}><td><b>{{ c.full_name }}</b></td><td>{{ c.specialty }}</td><td>{{ c.state }}</td><td class="mono">{{ c.npi }}</td>
+        <td>{% if c.first_name_match %}<span class="pill ok">first name</span>{% endif %}{% if c.same_state %}<span class="pill ok">state</span>{% endif %}</td>
+        <td class="num"><button class="btn small ghost" type="button" onclick="document.getElementById('npi').value='{{ c.npi }}';document.getElementById('npi').focus()">Use NPI</button></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="muted" style="margin-top:10px">A shared name is not proof. Confirm with an outside source and record it below.</p>
+  {% else %}
+  <div class="empty">No physician in the NJ/NY Part D data has this last name.{% if not r.matched_npi %} Usually the right decision is “unmatched”.{% endif %}</div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Decision</h2>
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="row">
+      <label style="flex:1 1 200px">NPI (to approve) <input id="npi" name="npi" pattern="[0-9]{10}" placeholder="10 digits" value="{{ r.matched_npi or '' }}" class="mono"></label>
+      <label style="flex:2 1 280px">Match method <input name="method" value="curator review: name, city and specialty"></label>
+    </div>
+    <label>Evidence note (required) <textarea name="note" required rows="3"
+      placeholder="e.g. NPPES record 1234567890 lists the same name, practice city and specialty"></textarea></label>
+    <div class="row">
+      <button name="decision" value="approved">Approve link to NPI</button>
+      <button name="decision" value="unmatched" class="secondary" formnovalidate
+        onclick="if(!this.form.note.value.trim()){alert('Add an evidence note first.');return false}">Reject as unmatched</button>
+    </div>
+  </form>
+  <p class="muted" style="margin-top:14px">{{ icon('lock', 14) }} Each decision updates the match and writes an audit row in the same database
+    transaction. The audit log cannot be edited or deleted.</p>
+</section>
+{% endblock %}

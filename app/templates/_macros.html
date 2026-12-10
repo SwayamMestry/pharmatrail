@@ -1,0 +1,29 @@
+{% macro steps(current, npi=None) %}
+<ol class="steps" aria-label="Progress">
+  {% set labels = ['Find & confirm', 'Choose a medication', 'Compare, verify, ask'] %}
+  {% for label in labels %}
+    {% set n = loop.index %}
+    <li class="{{ 'on' if n == current else ('done' if n < current else '') }}" {% if n == current %}aria-current="step"{% endif %}>
+      <span>{% if n < current %}✓{% else %}{{ n }}{% endif %}</span>
+      {% if n == 1 and current > 1 %}<a href="{{ url_for('index') }}">{{ label }}</a>
+      {% elif n == 2 and current > 2 and npi %}<a href="{{ url_for('provider', npi=npi) }}">{{ label }}</a>
+      {% else %}{{ label }}{% endif %}
+    </li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{% macro initials(name) -%}
+{%- set parts = (name or '?').split() -%}{{ (parts[0][0] ~ (parts[-1][0] if parts|length > 1 else ''))|upper }}
+{%- endmacro %}
+
+{% macro icon(name, size=18) -%}
+{%- if name == 'search' -%}<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+{%- elif name == 'pin' -%}<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+{%- elif name == 'alert' -%}<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.5"/></svg>
+{%- elif name == 'lock' -%}<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+{%- elif name == 'chev' -%}<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+{%- elif name == 'back' -%}<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+{%- elif name == 'arrow' -%}<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+{%- endif -%}
+{%- endmacro %}

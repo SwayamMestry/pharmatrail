@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Methodology{% endblock %}
+{% block content %}
+<section class="hero" style="padding:44px 48px 36px">
+  <p class="eyebrow">Methodology & limitations</p>
+  <h1>How every number is made, <em>and when we refuse to show one.</em></h1>
+</section>
+
+<div class="grid-2 stack-gap">
+  <section class="card">
+    <h2>Who is included</h2>
+    <p>Individual prescribers in New Jersey and New York in the 2024 CMS Part D by Provider file, excluding nurse practitioners,
+      physician assistants, pharmacists, nurses and midwives (Open Payments covers physicians). Specialty and state come from the same file.</p>
+  </section>
+  <section class="card">
+    <h2>Claim rate</h2>
+    <p>Claims for the drug ÷ the physician’s total Part D claims × 1,000, both for 2024. The total comes from the by-Provider file.
+      It is never the sum of the drug rows, because CMS leaves out drug rows with 10 or fewer claims.</p>
+  </section>
+  <section class="card">
+    <h2>Peer median</h2>
+    <p>The median claim rate for the same drug among other physicians with the same 2024 specialty and state who have a published
+      row for that drug. Withheld when fewer than {{ min_peers }} peers qualify.</p>
+  </section>
+  <section class="card">
+    <h2>Payments</h2>
+    <p>2024 Open Payments general payments are linked to a physician only through an <b>approved</b> match between the Open Payments
+      recipient profile and the physician’s NPI. Uncertain profiles wait for a curator and are hidden until approved. Payments are grouped by the
+      company that made them. One counts toward a drug only if the record names that drug, and each record counts once.</p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Unavailable, withheld and $0 are different answers</h2>
+  <div class="table-wrap"><table>
+    <tbody>
+      <tr><td style="width:160px"><span class="pill wait">Unavailable</span></td><td>The data does not exist or the identity is not verified: no approved match, or no published drug row.</td></tr>
+      <tr><td><span class="pill wait">Withheld</span></td><td>The data exists, but showing it would mislead (fewer than {{ min_peers }} peers).</td></tr>
+      <tr><td><span class="pill ok">$0</span></td><td>Only when the physician’s identity is verified and no payments were reported.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <h2>Sources</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Source</th><th>File</th><th class="num">Rows in file</th></tr></thead>
+    <tbody>
+    {% for s in sources %}<tr><td><a href="{{ s.source_url }}" rel="noopener">{{ s.source_name }}</a></td><td class="mono">{{ s.release_label }}</td>
+      <td class="num">{{ s.row_count|num }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

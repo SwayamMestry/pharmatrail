@@ -1,0 +1,16 @@
+# Raw CMS downloads and data exports (GBs; rebuildable, see README_APP.md)
+Medicare_Part_D_Prescribers_by_Provider_2024.csv
+Medicare Part D Prescribers - by Provider and Drug/
+PGYR2024_P06302026_06032026/
+PharmaTrail_Database_Package/data/
+*.zip
+database/exports/
+# Secrets: never commit
+.neon_url
+.neon_app_secrets
+.env*
+# Local clutter
+.DS_Store
+__pycache__/
+*.pyc
+~$*

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Curator sign-in{% endblock %}
+{% block content %}
+<div class="login-wrap">
+  <section class="card login-card">
+    <div class="lock">{{ icon('lock', 22) }}</div>
+    <h1 style="font-size:28px">Curator sign-in</h1>
+    <p class="muted">For project curators who review identity matches. Viewers don’t need an account.</p>
+    <form method="post" class="stack" style="margin-top:18px">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label>Email <input type="email" name="email" required autofocus autocomplete="username"></label>
+      <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
+      <button style="justify-content:center">Sign in</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

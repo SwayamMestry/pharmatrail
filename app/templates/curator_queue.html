@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Review queue{% endblock %}
+{% block content %}
+<section class="card">
+  <p class="eyebrow">Curator workspace</p>
+  <h1>Identity review queue</h1>
+  <div class="summary-tiles">
+    {% for s in summary %}<div><span>{{ s.match_status }}</span><b>{{ s.profiles|num }}</b></div>{% endfor %}
+  </div>
+  <p class="muted">Open Payments recipient profiles that need a human decision. Their payments stay hidden from viewers until a curator
+    approves a link to a physician’s NPI. Some carry a proposed NPI from the payment record that did not pass the automatic check;
+    the rest have no NPI. Largest payment totals first.</p>
+  {% if queue %}
+  <input class="filter" placeholder="Filter by name, city or proposed physician" aria-label="Filter queue" oninput="
+    const q=this.value.toLowerCase();document.querySelectorAll('#queue tbody tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q))">
+  <div class="table-wrap"><table id="queue">
+    <thead><tr><th>Reported identity</th><th>Specialty as reported</th><th>Proposed match</th>
+      <th class="num">Payments</th><th class="num">Total</th><th></th></tr></thead>
+    <tbody>
+    {% for r in queue %}
+      <tr>
+        <td class="name-cell"><b>{{ r.first_name }} {{ r.middle_name or '' }} {{ r.last_name }}</b>
+          <span>{{ r.city }}, {{ r.state }} · <span class="mono">#{{ r.recipient_profile_id }}</span></span></td>
+        <td class="small">{{ ((r.specialty or '').split('|'))[-1] }}</td>
+        <td class="small">{% if r.proposed_npi %}<span class="pill info">NPI on record</span> {{ r.proposed_name }}<br>
+          <span class="muted">{{ r.evidence_note }}</span>{% else %}<span class="pill wait">No NPI</span>{% endif %}</td>
+        <td class="num">{{ r.payments|num }}</td><td class="num"><b>{{ r.total_usd|money }}</b></td>
+        <td class="num"><a class="btn small" href="{{ url_for('curator_match', profile_id=r.recipient_profile_id) }}">Review {{ icon('arrow', 14) }}</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">The queue is empty. Nice work.</div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">2024 Medicare Part D × Open Payments · New Jersey & New York</p>
+  <h1>Follow the data. <em>Ask better questions.</em></h1>
+  <p class="lede">See how often a physician prescribes a medication next to the industry payments they reported receiving,
+    with the caveats built in.</p>
+  <form class="search" method="get" action="{{ url_for('index') }}" role="search">
+    <label class="field" aria-label="Physician name">{{ icon('search', 20) }}
+      <input name="name" value="{{ name }}" placeholder="Physician name, e.g. Steven Zukerman" required autofocus autocomplete="off">
+    </label>
+    <label class="field state" aria-label="State">{{ icon('pin', 18) }}
+      <select name="state">
+        <option value="">NJ & NY</option>
+        {% for s in states %}<option value="{{ s }}" {% if s == state %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </label>
+    <button>Search {{ icon('arrow', 16) }}</button>
+  </form>
+  <p class="hint">Try <a href="{{ url_for('index', name='Steven Zukerman', state='NJ') }}">Steven Zukerman, NJ</a>
+    or <a href="{{ url_for('index', name='Smith', state='NY') }}">Smith, NY</a>.</p>
+</section>
+
+{% if results is not none %}
+<section class="card">
+  <div class="card-head">
+    <h2>{{ results|length }}{% if results|length == 50 %}+{% endif %} physician{{ '' if results|length == 1 else 's' }} match “{{ name }}”</h2>
+    {% if results %}<span class="muted">Confirm with specialty and the NPI ending</span>{% endif %}
+  </div>
+  {% if results %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Physician</th><th>Specialty (2024)</th><th>State</th><th>NPI</th><th class="num">Part D claims</th><th></th></tr></thead>
+    <tbody>
+    {% for r in results %}
+      <tr>
+        <td><b>{{ r.full_name }}</b></td><td>{{ r.specialty }}</td><td>{{ r.state }}</td>
+        <td class="mono">••••••{{ r.npi_last4 }}</td><td class="num">{{ r.total_claims|num }}</td>
+        <td class="num"><a class="btn small" href="{{ url_for('provider', npi=r.npi) }}">This is them {{ icon('arrow', 14) }}</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">No physician in the 2024 NJ/NY Part D data matches that name. Try fewer words, or only the last name.</div>
+  {% endif %}
+</section>
+{% else %}
+<section class="stats" aria-label="What is in the database">
+  <div class="stat"><b>{{ counts.physicians|num }}</b><span>NJ & NY prescribers in Medicare Part D</span></div>
+  <div class="stat"><b>{{ '%.2f'|format(counts.rx_rows / 1000000) }}M</b><span>published physician × drug records</span></div>
+  <div class="stat"><b>{{ '%.0f'|format(counts.payments / 1000) }}K</b><span>industry payments linked to a verified physician</span></div>
+  <div class="stat"><b>${{ '%.0f'|format(counts.payments_usd / 1000000) }}M</b><span>total value of those payments</span></div>
+</section>
+<section class="how">
+  <div><span class="n">1</span><h3>Find & confirm</h3><p>Search by name and state. Check the specialty and the NPI ending so you have the right person.</p></div>
+  <div><span class="n">2</span><h3>Compare in context</h3><p>See their prescribing rate for a drug next to same-specialty, same-state peers, and payments grouped by company.</p></div>
+  <div><span class="n">3</span><h3>Verify & ask</h3><p>Inspect the CMS records behind every number, read the limits, and take a better question to your appointment.</p></div>
+</section>
+{% endif %}
+{% endblock %}

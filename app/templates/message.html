@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="login-wrap">
+  <section class="card login-card" style="text-align:center">
+    <h1 style="font-size:30px">{{ title }}</h1>
+    <p class="muted">{{ text }}</p>
+    <a class="btn" href="{{ url_for('index') }}">Back to search</a>
+  </section>
+</div>
+{% endblock %}

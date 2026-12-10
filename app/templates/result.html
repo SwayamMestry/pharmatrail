@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% from "_macros.html" import steps, initials, icon %}
+{% block title %}{{ drug.brand_name }} · {{ p.full_name }}{% endblock %}
+{% block content %}
+{{ steps(3, p.npi) }}
+
+<section class="card">
+  <div class="ident">
+    <div class="avatar" aria-hidden="true">{{ initials(p.full_name) }}</div>
+    <div>
+      <p class="eyebrow" style="margin-bottom:4px">{{ p.full_name }} · {{ p.specialty_2024 }} · {{ p.state_2024 }}</p>
+      <h1>{{ drug.brand_name }} <span class="sub">{{ drug.generic_name|lower }}</span></h1>
+      <p class="tags">
+        <span class="mono">NPI ••••••{{ p.npi_last4 }}</span><span>2024 data</span>
+        {% if matched %}<span class="pill ok">Open Payments identity verified</span>{% else %}<span class="pill wait">Open Payments identity not verified</span>{% endif %}
+        <a class="pill info" href="{{ url_for('provider', npi=p.npi) }}">Change medication</a>
+      </p>
+    </div>
+  </div>
+</section>
+
+{# ---------------- metric tiles ---------------- #}
+<section class="metrics">
+  <div class="metric">
+    <span class="label">Published claims</span>
+    <span class="value">{{ rate.claim_count|num if rate else 'Unavailable' }}</span>
+    <span class="note">{% if rate %}of {{ rate.total_claims|num }} total Part D claims{% else %}not published (10 or fewer claims){% endif %}</span>
+  </div>
+  <div class="metric {{ '' if rate else 'is-withheld' }}">
+    <span class="label">Claims per 1,000</span>
+    <span class="value {{ '' if rate else 'withheld' }}">{{ rate.claims_per_1000 if rate else 'Unavailable' }}</span>
+    <span class="note">this drug ÷ all Part D claims × 1,000</span>
+  </div>
+  <div class="metric {{ '' if peers_ok else 'is-withheld' }}">
+    <span class="label">Peer median per 1,000</span>
+    {% if peers_ok %}
+      <span class="value">{{ peers.peer_median }}</span>
+      <span class="note">n = {{ peers.peer_count|num }} {{ peers.specialty }} peers in {{ peers.state }}</span>
+    {% else %}
+      <span class="value withheld">{{ icon('alert', 20) }} Withheld</span>
+      <span class="note">{{ peers.peer_count if peers else 0 }} qualifying peers; at least {{ min_peers }} needed</span>
+    {% endif %}
+  </div>
+  <div class="metric {{ '' if matched else 'is-withheld' }}">
+    <span class="label">All 2024 payments</span>
+    {% if matched %}
+      <span class="value">{{ total.usd|money }}</span>
+      <span class="note">{{ total.payments|num }} payments · {{ total.companies }} compan{{ 'y' if total.companies == 1 else 'ies' }}</span>
+    {% else %}
+      <span class="value withheld">{{ icon('alert', 20) }} Unavailable</span>
+      <span class="note">no verified Open Payments match</span>
+    {% endif %}
+  </div>
+  <div class="metric {{ '' if matched else 'is-withheld' }}">
+    <span class="label">Naming {{ drug.brand_name }}</span>
+    {% if matched %}
+      <span class="value">{{ named.total_usd|money }}</span>
+      <span class="note">{{ named.payments|num }} payment{{ '' if named.payments == 1 else 's' }}{% if named.multi_product %} · {{ named.multi_product }} also name other drugs{% endif %}</span>
+    {% else %}
+      <span class="value withheld">{{ icon('alert', 20) }} Unavailable</span>
+      <span class="note">no verified Open Payments match</span>
+    {% endif %}
+  </div>
+</section>
+
+<div class="grid-2 stack-gap">
+{# ---------------- prescribing comparison chart ---------------- #}
+<section class="card">
+  <h2>How does the prescribing compare?</h2>
+  {% if rate %}
+    {% set mine = rate.claims_per_1000|float %}
+    {% set med = peers.peer_median|float if peers_ok else 0 %}
+    {% set top = [mine, med]|max %}
+    <div class="chart" role="img" aria-label="Claims per 1,000: this physician {{ rate.claims_per_1000 }}{% if peers_ok %}, peer median {{ peers.peer_median }}{% endif %}">
+      <div class="chart-row" tabindex="0">
+        <div class="name"><b>{{ p.full_name }}</b><small>this physician</small></div>
+        <div class="track"><div class="bar" style="width:{{ (mine / top * 82)|round(1) }}%"><i class="strong" style="width:100%"></i></div>
+          <span class="val">{{ rate.claims_per_1000 }}</span></div>
+        <div class="tooltip"><b>{{ p.full_name }}</b>{{ rate.claim_count|num }} {{ drug.brand_name }} claims of {{ rate.total_claims|num }} total → {{ rate.claims_per_1000 }} per 1,000</div>
+      </div>
+      {% if peers_ok %}
+      <div class="chart-row" tabindex="0">
+        <div class="name"><b>Peer median</b><small>{{ peers.peer_count|num }} {{ peers.specialty }} · {{ peers.state }}</small></div>
+        <div class="track"><div class="bar" style="width:{{ (med / top * 82)|round(1) }}%"><i style="width:100%"></i></div>
+          <span class="val">{{ peers.peer_median }}</span></div>
+        <div class="tooltip"><b>Peer median</b>Middle value among {{ peers.peer_count|num }} other {{ peers.specialty }} prescribers in {{ peers.state }} with a published {{ drug.brand_name }} row</div>
+      </div>
+      {% endif %}
+    </div>
+    <p class="axis-note">Claims per 1,000 Part D claims, 2024</p>
+    {% if peers_ok %}
+      {% set ratio = mine / med if med else 0 %}
+      {% set pct = ((ratio - 1) * 100)|round|int %}
+      <p style="margin-top:14px">{{ p.full_name }} wrote <b>{{ rate.claims_per_1000 }}</b> {{ drug.brand_name }} claims per 1,000 Part D claims,
+        {% if ratio >= 2 %}<b>{{ '%.1f'|format(ratio) }}× the peer median</b>
+        {% elif pct >= 5 %}<b>{{ pct }}% above the peer median</b>
+        {% elif pct <= -5 %}<b>{{ -pct }}% below the peer median</b>
+        {% else %}<b>about the same as the peer median</b>{% endif %}
+        of {{ peers.peer_median }}.</p>
+    {% else %}
+      <div class="callout" style="margin-top:14px">{{ icon('alert') }}<div>Only {{ peers.peer_count if peers else 0 }} other {{ p.specialty_2024 }} prescribers in {{ p.state_2024 }}
+        have a published {{ drug.brand_name }} row. A median of so few would mislead, so it is withheld.</div></div>
+    {% endif %}
+  {% else %}
+    <div class="callout">{{ icon('alert') }}<div>CMS did not publish a {{ drug.brand_name }} row for this physician (10 or fewer claims, or none),
+      so no claim rate can be calculated. This is not the same as zero.</div></div>
+  {% endif %}
+</section>
+
+{# ---------------- payments summary ---------------- #}
+<section class="card">
+  <h2>What payments were reported?</h2>
+  {% if matched %}
+    {% if companies %}
+      <p>In 2024, <b>{{ total.companies }}</b> compan{{ 'y' if total.companies == 1 else 'ies' }} reported <b>{{ total.payments|num }}</b>
+        payments to this physician, worth <b>{{ total.usd|money }}</b>.</p>
+      <p>{% if named.payments %}<b>{{ named.payments|num }}</b> of them (<b>{{ named.total_usd|money }}</b>) name {{ drug.brand_name }}
+        on the payment record.{% else %}None of them name {{ drug.brand_name }} on the payment record.{% endif %}
+        A company payment is not tied to a medication unless the record names it.</p>
+    {% else %}
+      <p><b>$0 reported.</b> The verified Open Payments profile has no 2024 general payments in this extract.</p>
+    {% endif %}
+  {% else %}
+    <div class="callout">{{ icon('alert') }}<div>We could not verify which Open Payments recipient profile belongs to this physician,
+      so payment amounts are <b>unavailable</b>. This is not the same as receiving no payments. A curator may still review the match.</div></div>
+  {% endif %}
+  <p class="muted" style="margin-top:12px">Use this alongside a clinician’s explanation. It is not a ranking or a judgement about medical appropriateness.</p>
+</section>
+</div>
+
+{# ---------------- payments by company chart ---------------- #}
+{% if matched and companies %}
+<section class="card">
+  <div class="card-head">
+    <h2>2024 payments by company</h2>
+    <div class="legend" aria-label="Legend">
+      <span><i class="strong"></i>Names {{ drug.brand_name }}</span>
+      <span><i></i>Other payments</span>
+    </div>
+  </div>
+  {% set shown = companies[:10] %}
+  {% set top = shown[0].total_usd|float %}
+  <div class="chart">
+    {% for c in shown %}
+      {% set tot = c.total_usd|float %}{% set nm = c.naming_drug_usd|float %}
+      <div class="chart-row" tabindex="0" aria-label="{{ c.manufacturer_name }}: {{ c.total_usd|money }} total, {{ c.naming_drug_usd|money }} naming {{ drug.brand_name }}">
+        <div class="name">{{ c.manufacturer_name }}<small>{{ c.payments|num }} payment{{ '' if c.payments == 1 else 's' }}</small></div>
+        <div class="track">
+          <div class="bar" style="width:{{ ([tot / top * 80, 0.6]|max)|round(2) }}%">
+            {% if nm > 0 %}<i class="strong" style="width:{{ (nm / tot * 100)|round(2) }}%"></i>{% endif %}
+            {% if tot - nm > 0.004 %}<i style="flex:1"></i>{% endif %}
+          </div>
+          <span class="val">{{ c.total_usd|money }}</span>
+        </div>
+        <div class="tooltip"><b>{{ c.manufacturer_name }}</b>
+          {{ c.payments|num }} payments, {{ c.total_usd|money }} total<br>
+          Naming {{ drug.brand_name }}: {{ c.naming_drug|num }} payments, {{ c.naming_drug_usd|money }}</div>
+      </div>
+    {% endfor %}
+  </div>
+  {% if companies|length > 10 %}<p class="muted">Top 10 of {{ companies|length }} companies shown. All are in the table below.</p>{% endif %}
+
+  <details class="inline-table">
+    <summary>Show as table</summary>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Company that made the payment</th><th class="num">Payments</th><th class="num">Total</th>
+        <th class="num">Naming {{ drug.brand_name }}</th><th class="num">Amount naming it</th></tr></thead>
+      <tbody>
+      {% for c in companies %}
+        <tr {% if c.naming_drug %}class="hl"{% endif %}><td>{{ c.manufacturer_name }}</td><td class="num">{{ c.payments|num }}</td>
+          <td class="num">{{ c.total_usd|money }}</td><td class="num">{{ c.naming_drug|num }}</td><td class="num">{{ c.naming_drug_usd|money }}</td></tr>
+      {% endfor %}
+      </tbody>
+      <tfoot><tr><td>All companies</td><td class="num">{{ total.payments|num }}</td><td class="num">{{ total.usd|money }}</td>
+        <td class="num">{{ named.payments|num }}</td><td class="num">{{ named.total_usd|money }}</td></tr></tfoot>
+    </table></div>
+  </details>
+  <p class="muted" style="margin-top:10px">Each original payment record counts once, even when it names several products.
+    “Names {{ drug.brand_name }}” is an automatic match on the product name written on the record.</p>
+</section>
+{% endif %}
+
+{# ---------------- evidence ---------------- #}
+<details class="card">
+  <summary><h2>Evidence and sources</h2><span class="chev">{{ icon('chev') }}</span></summary>
+  {% if records %}
+  <h3>Payment records <span class="muted" style="font-family:var(--sans);font-weight:400;font-size:13px">· largest first, records naming {{ drug.brand_name }} on top</span></h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Company</th><th>Nature of payment</th><th class="num">Amount</th><th>Products named</th><th>CMS record</th></tr></thead>
+    <tbody>
+    {% for r in records %}
+      <tr {% if r.names_drug %}class="hl"{% endif %}><td class="num">{{ r.payment_date or 'Unavailable' }}</td><td>{{ r.manufacturer_name }}</td>
+        <td class="small">{{ r.payment_category }}{% if r.is_disputed %} <span class="pill no">disputed</span>{% endif %}</td>
+        <td class="num">{{ r.amount_usd|money }}</td><td class="small">{{ r.products_named or '—' }}</td><td class="mono">{{ r.source_record_id }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+  <h3>Source releases</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Source</th><th>File</th><th class="num">Rows in file</th><th>Retrieved</th></tr></thead>
+    <tbody>
+    {% for s in sources %}
+      <tr><td><a href="{{ s.source_url }}" rel="noopener">{{ s.source_name }}</a></td><td class="mono">{{ s.release_label }}</td>
+        <td class="num">{{ s.row_count|num }}</td><td class="num">{{ s.retrieved_at.strftime('%Y-%m-%d') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</details>
+
+<div class="grid-2 stack-gap">
+<section class="card warn">
+  <h2>What it cannot tell us</h2>
+  <ul class="checklist">
+    <li>{{ icon('alert', 16) }}Descriptive only: not adjusted for patients’ diagnoses, severity or other clinical factors.</li>
+    <li>{{ icon('alert', 16) }}Part D covers Medicare prescription claims, not a physician’s whole practice.</li>
+    <li>{{ icon('alert', 16) }}Payments do not prove influence. Only 2024 general payments are included, not research or ownership.</li>
+    <li>{{ icon('alert', 16) }}Missing, suppressed or unverified values show as unavailable or withheld, never as zero.</li>
+  </ul>
+</section>
+<section class="card ask">
+  <p class="eyebrow">Take this to your appointment</p>
+  <p class="quote">What makes {{ drug.brand_name }} the right choice for someone like me, and what alternatives did you consider?</p>
+</section>
+</div>
+{% endblock %}
