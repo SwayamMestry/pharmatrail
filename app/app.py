@@ -5,7 +5,7 @@ only see published Part D tables and the approved-only v_public_* views.
 Curator pages run as pharmatrail_curator, which can read the review tables but
 can change data only through the audited curator_decide_match() function.
 
-Run:  python3 app/app.py      (settings in environment variables, see README_APP.md)
+Run:  python3 app/app.py      (settings in environment variables, see README.md)
 """
 import os
 import re
@@ -23,10 +23,9 @@ from flask import Flask, abort, flash, g, redirect, render_template, request, se
 ROOT = Path(__file__).resolve().parent.parent
 QUERIES_FILE = ROOT / "database" / "queries.sql"
 
-VIEWER_DSN = os.environ.get(
-    "VIEWER_DSN", "dbname=pharmatrail user=pharmatrail_viewer password=viewer-local-only host=localhost")
-CURATOR_DSN = os.environ.get(
-    "CURATOR_DSN", "dbname=pharmatrail user=pharmatrail_curator password=curator-local-only host=localhost")
+# Keep database credentials outside the source tree. Supply both roles at runtime.
+VIEWER_DSN = os.environ.get("VIEWER_DSN")
+CURATOR_DSN = os.environ.get("CURATOR_DSN")
 MIN_PEERS = 10
 US_STATES = ["NJ", "NY"]
 
@@ -49,6 +48,8 @@ _pools = {}
 def pool(role):
     if role not in _pools:
         dsn = VIEWER_DSN if role == "viewer" else CURATOR_DSN
+        if not dsn:
+            raise RuntimeError(f"Set {role.upper()}_DSN before starting the app.")
         _pools[role] = psycopg2.pool.ThreadedConnectionPool(1, 8, dsn)
     return _pools[role]
 
@@ -135,7 +136,7 @@ app.jinja_env.globals["csrf_token"] = csrf_token
 
 
 def check_csrf():
-    if not secrets.compare_digest(request.form.get("csrf", ""), session.get("csrf", "")):
+    if not session.get("csrf") or not secrets.compare_digest(request.form.get("csrf", "").encode(), session["csrf"].encode()):
         abort(400, "Form expired. Go back, reload the page and try again.")
 
 

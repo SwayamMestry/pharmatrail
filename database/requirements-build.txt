@@ -1,2 +1,0 @@
-# Only for database/build_exports.py (rebuilding CSVs from the raw CMS files)
-duckdb>=1.1

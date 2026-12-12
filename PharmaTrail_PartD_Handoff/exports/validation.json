@@ -1,0 +1,66 @@
+{
+  "generated_utc": "2026-12-09T00:05:11.311894+00:00",
+  "source_releases": [
+    {
+      "source_release_id": 2,
+      "source_file": "mup_dpr_ry26_p04_v20_dy24_npi.csv",
+      "download_url": "https://data.cms.gov/sites/default/files/2026-08/373e45e5-33ec-452c-9302-a4bdbc203459/mup_dpr_ry26_p04_v20_dy24_npi.csv",
+      "retrieved_date": "2026-12-08",
+      "source_rows": 1416883,
+      "source_bytes": 786130236,
+      "sha256": "5fbaf1a24f5c54bfd61719f7910fe6cc31cefc388ba9e3159d611f1810e30166"
+    },
+    {
+      "source_release_id": 3,
+      "source_file": "MUP_DPR_RY26_P04_V10_DY24_NPIBN.csv",
+      "download_url": "https://data.cms.gov/sites/default/files/2026-05/0ae165f4-eb44-495d-8cac-67f4571b6b83/MUP_DPR_RY26_P04_V10_DY24_NPIBN.csv",
+      "retrieved_date": "2026-12-08",
+      "source_rows": 28023892,
+      "source_bytes": 4057615134,
+      "sha256": "45387cb165f8c7a6a69adc832044d9af4a5655a38c77089571bbb0483e278ca1"
+    }
+  ],
+  "cohort": "NJ and NY individual providers, nine listed nonphysician types excluded",
+  "scope_counts": {
+    "provider": 103255,
+    "partd_provider_year": 103255,
+    "drug": 2545,
+    "partd_provider_drug_year": 1826785,
+    "drug_alias": 0
+  },
+  "validation_failure_counts": {
+    "duplicate_provider_ids": 0,
+    "invalid_npis": 0,
+    "duplicate_drug_keys": 0,
+    "duplicate_fact_keys": 0,
+    "missing_fk": 0,
+    "lost_joins": 0,
+    "invalid_detail_values": 0,
+    "invalid_provider_total": 0,
+    "drug_claims_exceed_all_drug_total": 0
+  },
+  "minimum_drug_claims": 11,
+  "minimum_annual_claims": 11,
+  "geography": [
+    [
+      "NJ",
+      27588
+    ],
+    [
+      "NY",
+      75667
+    ]
+  ],
+  "outside_scope": {
+    "providers_outside_nj_ny_or_missing_state": 1273439,
+    "in_state_excluded_entity_or_specialty": 40189,
+    "detail_rows_outside_cohort": 26197107
+  },
+  "export_sha256": {
+    "provider": "fb07caec038d6c770d347112f7fa235ecc4d899339890c46050b8552a5d27621",
+    "partd_provider_year": "a1da22b4fee7b2e04f443265d61d7720b404551a91573f88b8dc661041e0cb34",
+    "drug": "dad7a77a44a7d892fdd3e61020c1069d085d0f9fff9686488f5699d496887821",
+    "partd_provider_drug_year": "b40af45e292e9a958094ec54a0ad0771182bebad0cdd2716b1bbda63200aade4",
+    "drug_alias": "8a34d6189ed53ed7d505cfbe48719c800641d19e84559741c9f7e201aa76def5"
+  }
+}

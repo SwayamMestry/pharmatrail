@@ -1,0 +1,53 @@
+-- Group 10 | PharmaTrail | PostgreSQL 16
+-- Run in a separate psql session after loading the final database and indexes.
+-- psql -X "$DATABASE_URL" -f PharmaTrail_database_report.psql > database_report.txt
+-- This report only reads public tables. Exact counts can take time on large databases.
+-- It does not run an import, modify data or display individual records or credentials.
+-- For a fresh rebuild only, time the original loader from the project root:
+-- time psql -X "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database_load/load_data.psql
+-- Record that time separately. Never rerun the loader against a populated database.
+
+\set ON_ERROR_STOP on
+\pset pager off
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL search_path = pg_catalog;
+
+SELECT current_timestamp AS measured_at, current_setting('server_version') AS postgres_version,
+       pg_database_size(current_database()) AS whole_database_bytes;
+
+-- A single generated SELECT covers all ordinary public tables, even empty ones.
+-- Table storage includes TOAST and auxiliary forks. Index storage covers the
+-- indexes attached to each table. Do not add the individual index list twice.
+\echo 'Table storage and exact row counts (public schema)'
+SELECT string_agg(format(
+  'SELECT %L AS table_name, count(*) AS row_count, pg_table_size(%s::oid) AS table_bytes, pg_indexes_size(%s::oid) AS index_bytes, pg_total_relation_size(%s::oid) AS total_bytes FROM ONLY %I.%I',
+  c.relname, c.oid, c.oid, c.oid, n.nspname, c.relname),
+  ' UNION ALL ' ORDER BY c.relname) || ' ORDER BY table_name'
+FROM pg_class c JOIN pg_namespace n ON c.relnamespace = n.oid
+WHERE n.nspname = 'public' AND c.relkind = 'r'
+\gexec
+
+\echo 'Individual indexes, including primary and unique keys'
+SELECT t.relname AS table_name, i.relname AS index_name,
+       pg_total_relation_size(i.oid) AS index_bytes
+FROM pg_index x JOIN pg_class t ON t.oid = x.indrelid
+JOIN pg_class i ON i.oid = x.indexrelid
+JOIN pg_namespace n ON n.oid = t.relnamespace
+WHERE n.nspname = 'public' AND t.relkind = 'r'
+ORDER BY 1, 2;
+
+\echo 'Minimum of one million rows in the main prescribing table'
+SELECT count(*) AS prescribing_rows, count(*) >= 1000000 AS meets_minimum
+FROM public.partd_provider_drug_year;
+
+\echo 'Recipient and product statuses are separate'
+SELECT 'recipient_match' AS table_name, match_status, count(*) AS rows
+FROM public.recipient_match GROUP BY match_status
+UNION ALL
+SELECT 'payment_product', match_status, count(*)
+FROM public.payment_product GROUP BY match_status ORDER BY 1,2;
+
+\echo 'Historical import timings, if logged. Empty or NULL means no recorded timing.'
+SELECT run_id, release_id, started_at, status, rows_seen, rows_loaded, elapsed_seconds
+FROM public.import_run ORDER BY run_id;
+COMMIT;

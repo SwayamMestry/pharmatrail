@@ -1,0 +1,46 @@
+{
+  "V1_search_providers": {
+    "rows": 1,
+    "times_ms": [
+      0.211,
+      0.137,
+      0.25,
+      0.13,
+      0.118
+    ],
+    "median_ms": 0.137
+  },
+  "V5_peer_median": {
+    "rows": 1,
+    "times_ms": [
+      0.695,
+      0.536,
+      0.458,
+      0.683,
+      0.584
+    ],
+    "median_ms": 0.584
+  },
+  "V7_payments_by_company": {
+    "rows": 7,
+    "times_ms": [
+      7.621,
+      7.928,
+      8.578,
+      6.57,
+      7.101
+    ],
+    "median_ms": 7.621
+  },
+  "C1_pending_queue": {
+    "rows": 568,
+    "times_ms": [
+      124.578,
+      121.258,
+      125.295,
+      121.487,
+      121.827
+    ],
+    "median_ms": 121.827
+  }
+}

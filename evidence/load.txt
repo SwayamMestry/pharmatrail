@@ -1,0 +1,63 @@
+BEGIN
+Loading source_release
+COPY 1
+COPY 2
+Loading provider
+COPY 103255
+Loading drug
+COPY 2545
+COPY 0
+Loading partd_provider_year
+COPY 103255
+Loading partd_provider_drug_year
+COPY 1826785
+Loading manufacturer
+COPY 1330
+Loading payment
+COPY 972533
+Loading recipient_match
+COPY 50047
+Loading payment_product
+COPY 708208
+ setval 
+--------
+      3
+(1 row)
+
+ setval 
+--------
+   2545
+(1 row)
+
+ setval 
+--------
+   1330
+(1 row)
+
+ setval  
+---------
+ 1100602
+(1 row)
+
+COMMIT
+ANALYZE
+Row counts
+        table_name        |  rows   
+--------------------------+---------
+ drug_alias               |       0
+ source_release           |       3
+ manufacturer             |    1330
+ drug                     |    2545
+ recipient_match          |   50047
+ partd_provider_year      |  103255
+ provider                 |  103255
+ payment_product          |  708208
+ payment                  |  972533
+ partd_provider_drug_year | 1826785
+(10 rows)
+
+ database_size 
+---------------
+ 535 MB
+(1 row)
+

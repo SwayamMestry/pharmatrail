@@ -1,0 +1,11 @@
+{
+  "postgresql": "16.16",
+  "seconds": {
+    "schema.sql": 0.095,
+    "database_load/load_data.psql": 81.176,
+    "database/app_setup.sql": 0.293,
+    "database/indexes.sql": 3.588
+  },
+  "setup_seconds": 85.152,
+  "scope": "Wall time for the four psql commands. Excludes CSV preparation, query benchmarks and final report."
+}

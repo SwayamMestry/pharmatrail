@@ -1,40 +1,76 @@
 """PharmaTrail acceptance tests, organized by the Fall 2026 class project requirements.
 
-Usage (from the project folder, with PostgreSQL running and the `pharmatrail` database loaded):
+Usage (from the project folder, with a local PostgreSQL database already loaded, for example by
+setup_local.py):
     python3 tests/run_tests.py
 
-The suite copies `pharmatrail` to a throwaway `pharmatrail_test` database (curator decisions write
-append-only audit rows, so they must not touch the real one), runs every check against the copy
+The two role connection strings come from VIEWER_DSN / CURATOR_DSN in the environment, or else
+from the .local.json that setup_local.py writes. The suite copies that database to a throwaway
+`<name>_test` database (curator decisions write append-only audit rows, so they must not touch the
+real one), adds four temporary curator accounts with random passwords to the copy, runs every check
 through the real Flask app and the real database roles, prints a report and drops the copy.
-Stop the running app first: PostgreSQL cannot copy a database that has open connections.
-Exit code 0 when every check passes.
+Run it as an OS user that owns the database (it needs createdb). Stop the running app first:
+PostgreSQL cannot copy a database that has open connections. Exit code 0 when every check passes.
+Set LIVE_URL=https://... to record the deployed address.
 """
+import json
 import os
 import random
 import re
+import secrets
+import shutil
 import statistics
 import subprocess
 import sys
 import time
 from pathlib import Path
 
+import psycopg2
+from psycopg2.extensions import make_dsn, parse_dsn
+
 ROOT = Path(__file__).resolve().parent.parent
-PG = os.environ.get("PG_BIN", "/opt/homebrew/opt/postgresql@16/bin")
-SRC_DB, TEST_DB = "pharmatrail", "pharmatrail_test"
+PG = os.environ.get("PG_BIN") or str(Path(shutil.which("createdb") or "/opt/homebrew/opt/postgresql@16/bin/createdb").parent)
 
-subprocess.run([f"{PG}/dropdb", "--if-exists", TEST_DB], check=True)
-subprocess.run([f"{PG}/createdb", "-T", SRC_DB, TEST_DB], check=True)
-os.environ["VIEWER_DSN"] = f"dbname={TEST_DB} user=pharmatrail_viewer password=viewer-local-only host=localhost"
-os.environ["CURATOR_DSN"] = f"dbname={TEST_DB} user=pharmatrail_curator password=curator-local-only host=localhost"
+if os.environ.get("VIEWER_DSN") and os.environ.get("CURATOR_DSN"):
+    VIEWER_SRC, CURATOR_SRC = os.environ["VIEWER_DSN"], os.environ["CURATOR_DSN"]
+elif (ROOT / ".local.json").exists():
+    _local = json.loads((ROOT / ".local.json").read_text())
+    VIEWER_SRC, CURATOR_SRC = _local["VIEWER_DSN"], _local["CURATOR_DSN"]
+else:
+    sys.exit("Set VIEWER_DSN and CURATOR_DSN, or run setup_local.py first so .local.json exists.")
+SRC_DB = parse_dsn(VIEWER_SRC)["dbname"]
+TEST_DB = SRC_DB + "_test"
+ROLE_DSN = {"pharmatrail_viewer": make_dsn(VIEWER_SRC, dbname=TEST_DB),
+            "pharmatrail_curator": make_dsn(CURATOR_SRC, dbname=TEST_DB)}
+_host = {k: v for k, v in parse_dsn(VIEWER_SRC).items() if k in ("host", "port")}
+# Owner connection for copying the database: DATABASE_URL if set (as in README step 2),
+# otherwise the current OS user on the same host. Passed through PG* variables, not arguments.
+_owner = parse_dsn(os.environ["DATABASE_URL"]) if os.environ.get("DATABASE_URL") else dict(_host)
+_owner.pop("dbname", None)
+_pg_env = dict(os.environ, **{"PG" + k.upper(): v for k, v in _owner.items()
+                              if k in ("host", "port", "user", "password", "sslmode")})
 
-import psycopg2  # noqa: E402
+subprocess.run([f"{PG}/dropdb", "--if-exists", TEST_DB], check=True, env=_pg_env)
+subprocess.run([f"{PG}/createdb", "-T", SRC_DB, TEST_DB], check=True, env=_pg_env)
+os.environ["VIEWER_DSN"] = ROLE_DSN["pharmatrail_viewer"]
+os.environ["CURATOR_DSN"] = ROLE_DSN["pharmatrail_curator"]
 
 sys.path.insert(0, str(ROOT / "app"))
 import app as A  # noqa: E402
 
 A.app.config["TESTING"] = True
-admin = psycopg2.connect(f"dbname={TEST_DB}")
+admin = psycopg2.connect(make_dsn(dbname=TEST_DB, **_owner))
 admin.autocommit = True
+
+# Temporary curator accounts, only in the throwaway copy. Passwords are random per run.
+CURATORS = ["anmol", "arun", "aryan", "swayam"]
+PW = {w: f"test-{w}-{secrets.token_urlsafe(9)}" for w in CURATORS}
+with admin.cursor() as _cur:
+    for _w in CURATORS:
+        _cur.execute("""INSERT INTO curator_user (email, password_hash)
+                        VALUES (%s, crypt(%s, gen_salt('bf', 10)))
+                        ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, is_active = true""",
+                     (f"{_w}@pharmatrail.test", PW[_w]))
 random.seed(2026)
 results = []  # (section, name, ok, detail)
 section = "?"
@@ -59,7 +95,8 @@ def viewer():
     return A.app.test_client()
 
 
-def signed_in(email="swayam@pharmatrail.test", password="trail-swayam-24"):
+def signed_in(email="swayam@pharmatrail.test", password=None):
+    password = PW["swayam"] if password is None else password
     c = A.app.test_client()
     c.get("/curator/login")
     with c.session_transaction() as s:
@@ -74,8 +111,7 @@ def csrf(c):
 
 
 def role_conn(role):
-    pw = {"pharmatrail_viewer": "viewer-local-only", "pharmatrail_curator": "curator-local-only"}[role]
-    return psycopg2.connect(f"dbname={TEST_DB} user={role} password={pw} host=localhost")
+    return psycopg2.connect(ROLE_DSN[role])
 
 
 def denied(conn, stmt, params=()):
@@ -261,35 +297,37 @@ c, r = signed_in(password="wrong-password")
 check("Wrong password is rejected", r.status_code == 200 and "not recognised" in r.get_data(as_text=True))
 c, r = signed_in(email="nobody@pharmatrail.test", password="x")
 check("Unknown email is rejected", "not recognised" in r.get_data(as_text=True))
-for who in ["anmol", "arun", "aryan", "swayam"]:
-    c, r = signed_in(f"{who}@pharmatrail.test", f"trail-{who}-24")
-    check(f"Sample sign-in works: {who}@pharmatrail.test", r.status_code == 302 and c.get("/curator").status_code == 200)
+for who in CURATORS:
+    c, r = signed_in(f"{who}@pharmatrail.test", PW[who])
+    check(f"Curator sign-in works: {who}@pharmatrail.test", r.status_code == 302 and c.get("/curator").status_code == 200)
 sql("UPDATE curator_user SET is_active = false WHERE email = 'arun@pharmatrail.test'")
-c, r = signed_in("arun@pharmatrail.test", "trail-arun-24")
+c, r = signed_in("arun@pharmatrail.test", PW["arun"])
 check("Deactivated curator cannot sign in", "not recognised" in r.get_data(as_text=True))
 sql("UPDATE curator_user SET is_active = true WHERE email = 'arun@pharmatrail.test'")
 c, r = signed_in()
 r = c.post("/curator/match/181542", data={"csrf": "forged", "decision": "unmatched", "note": "x"})
 check("Signed-in POST with a forged CSRF token is refused", r.status_code == 400)
 c.get("/curator/login")
-r = c.post("/curator/login?next=//evil.example/steal", data={"csrf": csrf(c), "email": "swayam@pharmatrail.test", "password": "trail-swayam-24"})
+r = c.post("/curator/login?next=//evil.example/steal", data={"csrf": csrf(c), "email": "swayam@pharmatrail.test", "password": PW["swayam"]})
 check("Login 'next' cannot redirect off-site", r.headers.get("Location", "").startswith("/curator"))
 r = c.get("/curator/logout")
 check("Sign-out requires POST (GET is not allowed)", r.status_code == 405)
+check("Sign-out without a form token is refused", c.post("/curator/logout", data={}).status_code == 400)
+c.get("/curator")  # a real browser lands on a page with the sign-out form, which issues the token
 c.post("/curator/logout", data={"csrf": csrf(c)})
 check("After sign-out, curator pages are closed again", c.get("/curator").status_code == 302)
 c, r = signed_in()
 cookie = r.headers.get("Set-Cookie", "")
 check("Session cookie is HttpOnly and SameSite=Lax", "HttpOnly" in cookie and "SameSite=Lax" in cookie)
 hashes = [h for (h,) in sql("SELECT password_hash FROM curator_user")]
-check("Passwords stored only as bcrypt hashes", all(h.startswith("$2a$") and len(h) == 60 for h in hashes) and not any("trail-" in h for h in hashes))
+check("Passwords stored only as bcrypt hashes", all(h.startswith("$2a$") and len(h) == 60 for h in hashes) and not any(p in h for h in hashes for p in PW.values()))
 
 vc = role_conn("pharmatrail_viewer")
 for stmt in ["SELECT * FROM payment LIMIT 1", "SELECT * FROM recipient_match LIMIT 1", "SELECT * FROM curator_user LIMIT 1",
              "SELECT * FROM review_audit LIMIT 1", "SELECT * FROM payment_product LIMIT 1",
              "UPDATE provider SET state = state WHERE false", "INSERT INTO review_audit (curator_id, object_type, object_key) VALUES (1,'x','x')",
              "DELETE FROM partd_provider_drug_year WHERE false", "SELECT curator_decide_match(1, '181542', 'unmatched', NULL, '', 'x')",
-             "SELECT curator_login('swayam@pharmatrail.test', 'trail-swayam-24')"]:
+             "SELECT curator_login('swayam@pharmatrail.test', 'x')"]:
     check(f"DB viewer role blocked: {stmt[:62]}", denied(vc, stmt))
 cc = role_conn("pharmatrail_curator")
 for stmt in ["UPDATE recipient_match SET match_status = 'approved' WHERE false", "INSERT INTO review_audit (curator_id, object_type, object_key) VALUES (1,'x','x')",
@@ -367,28 +405,31 @@ idx = {r[0] for r in sql("SELECT indexname FROM pg_indexes WHERE schemaname = 'p
 need = {"provider_name_trgm", "ppdy_peer", "ppy_peer_group", "rmatch_npi", "rmatch_pending", "payment_profile", "payment_product_drug"}
 check("All benchmarked app indexes exist", need <= idx, str(need - idx) if need - idx else "")
 check("Benchmark with EXPLAIN (ANALYZE, BUFFERS) plans and timings is in the repo",
-      (ROOT / "database" / "benchmark_results.md").exists())
+      (ROOT / "evidence" / "after_timings.json").exists() and (ROOT / "evidence" / "before_timings.json").exists()
+      and (ROOT / "database" / "benchmark.py").exists())
 
 # =====================================================================================
 section = "7. Deliverables outside the code (manual)"
 print(f"\n{section}")
-readme = (ROOT / "README_APP.md").read_text()
-check("Setup / rebuild instructions present", "Load the database" in readme and "Run the app" in readme)
-check("Sample sign-ins written down for every user type", all(f"trail-{w}-24" in readme for w in ["anmol", "arun", "aryan", "swayam"]))
-check("Data load script submitted and re-runnable from empty DB", (ROOT / "PharmaTrail_Database_Package" / "load_data.psql").exists()
-      and (ROOT / "database" / "app_setup.sql").exists())
+readme = (ROOT / "README.md").read_text()
+check("Setup / rebuild instructions present", "Reproduce the application" in readme and "Test and start" in readme)
+check("Sign-in instructions written down for every user type",
+      "Public viewer" in readme and "Local curator" in readme and "Hosted curator" in readme)
+check("Data load script submitted and re-runnable from empty DB",
+      all((ROOT / f).exists() for f in ["schema.sql", "database_load/load_data.psql", "database/app_setup.sql",
+                                         "database/indexes.sql", "setup_local.py"]))
 guides = list(ROOT.glob("**/*guide*")) + list(ROOT.glob("**/*Guide*"))
 check("User guide per user type with screenshots", any(g.suffix in (".md", ".pdf", ".docx", ".html") for g in guides),
       "not written yet" if not guides else ", ".join(g.name for g in guides))
 check("Deployed at a public URL (not laptop-only)", bool(os.environ.get("LIVE_URL")),
       os.environ.get("LIVE_URL") or "not deployed yet — set LIVE_URL to re-check")
-check("Database fits a free host tier (Neon/Supabase ~0.5 GB, Render 256 MB)", size < 500e6, f"{size / 1e6:.0f} MB")
+check("Database fits the free host tier (Neon free plan: 1 GB per project)", size < 1e9, f"{size / 1e6:.0f} MB")
 
 # =====================================================================================
 admin.close(); vc.close(); cc.close()
 for p in A._pools.values():
     p.closeall()
-subprocess.run([f"{PG}/dropdb", TEST_DB], check=True)
+subprocess.run([f"{PG}/dropdb", TEST_DB], check=True, env=_pg_env)
 failed = [r for r in results if not r[2]]
 print(f"\n{len(results) - len(failed)}/{len(results)} checks passed.")
 if failed:

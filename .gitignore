@@ -1,16 +1,29 @@
-# Raw CMS downloads and data exports (GBs; rebuildable, see README_APP.md)
+# Secrets and local settings: never commit
+.neon_url
+.neon_app_secrets
+.local.json
+.env
+.env.*
+.venv/
+
+# Generated output
+local_results/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+*.log
+
+# Data: the CSVs are large (one is over GitHub's 100 MB limit) and ship in PharmaTrail_Codebase.zip
+raw/
+*.zip
+exports_openpayments/
+PharmaTrail_PartD_Handoff/exports/*.csv
+PharmaTrail_Database_Package/
+database/exports/
 Medicare_Part_D_Prescribers_by_Provider_2024.csv
 Medicare Part D Prescribers - by Provider and Drug/
 PGYR2024_P06302026_06032026/
-PharmaTrail_Database_Package/data/
-*.zip
-database/exports/
-# Secrets: never commit
-.neon_url
-.neon_app_secrets
-.env*
+
 # Local clutter
 .DS_Store
-__pycache__/
-*.pyc
 ~$*

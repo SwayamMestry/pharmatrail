@@ -1,0 +1,14 @@
+test_audited_decision_rollback (__main__.PharmaTrail.test_audited_decision_rollback) ... ok
+test_curator_login_and_pages (__main__.PharmaTrail.test_curator_login_and_pages) ... ok
+test_eliquis_claims_and_payments (__main__.PharmaTrail.test_eliquis_claims_and_payments) ... ok
+test_primary_table (__main__.PharmaTrail.test_primary_table) ... ok
+test_role_permissions (__main__.PharmaTrail.test_role_permissions) ... ok
+test_search_and_profile (__main__.PharmaTrail.test_search_and_profile) ... ok
+test_separate_annual_total (__main__.PharmaTrail.test_separate_annual_total) ... ok
+test_unavailable (__main__.PharmaTrail.test_unavailable) ... ok
+test_withheld (__main__.PharmaTrail.test_withheld) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 1.129s
+
+OK

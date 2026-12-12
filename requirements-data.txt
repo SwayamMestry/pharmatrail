@@ -1,0 +1,3 @@
+# Additional dependencies only for rebuilding from the national CSVs.
+pandas==2.2.3
+duckdb==2.0.1

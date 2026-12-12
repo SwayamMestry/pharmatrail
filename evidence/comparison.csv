@@ -1,0 +1,5 @@
+query,rows,baseline_median_ms,indexed_median_ms,baseline_over_indexed
+V1_search_providers,1,42.01,0.137,306.64
+V5_peer_median,1,22.233,0.584,38.07
+V7_payments_by_company,7,142.185,7.621,18.66
+C1_pending_queue,568,200.586,121.827,1.65

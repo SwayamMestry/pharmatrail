@@ -1,0 +1,89 @@
+Pager usage is off.
+BEGIN
+SET
+          measured_at          | postgres_version | whole_database_bytes 
+-------------------------------+------------------+----------------------
+ 2026-12-11 17:28:33.043199-05 | 16.16            |            599333911
+(1 row)
+
+Table storage and exact row counts (public schema)
+        table_name        | row_count | table_bytes | index_bytes | total_bytes 
+--------------------------+-----------+-------------+-------------+-------------
+ curator_user             |         1 |       16384 |       32768 |       49152
+ drug                     |      2545 |      425984 |      229376 |      655360
+ drug_alias               |         0 |        8192 |       16384 |       24576
+ drug_company_map         |         0 |        8192 |       16384 |       24576
+ fda_drug_label           |         0 |        8192 |        8192 |       16384
+ import_error             |         0 |        8192 |        8192 |       16384
+ import_run               |         3 |       16384 |       16384 |       32768
+ manufacturer             |      1330 |      196608 |      106496 |      303104
+ partd_provider_drug_year |   1826785 |   141746176 |   103800832 |   245547008
+ partd_provider_year      |    103255 |     9142272 |     8093696 |    17235968
+ payment                  |    972533 |   155975680 |    68452352 |   224428032
+ payment_product          |    708208 |    45129728 |    27353088 |    72482816
+ provider                 |    103255 |     9142272 |     8568832 |    17711104
+ provider_taxonomy        |         0 |        8192 |        8192 |       16384
+ recipient_match          |     50047 |     8617984 |     3309568 |    11927552
+ review_audit             |         0 |        8192 |        8192 |       16384
+ source_release           |         3 |       16384 |       32768 |       49152
+(17 rows)
+
+Individual indexes, including primary and unique keys
+        table_name        |                        index_name                         | index_bytes 
+--------------------------+-----------------------------------------------------------+-------------
+ curator_user             | curator_user_email_key                                    |       16384
+ curator_user             | curator_user_pkey                                         |       16384
+ drug                     | drug_pkey                                                 |       73728
+ drug                     | drug_source_drug_key_key                                  |      155648
+ drug_alias               | drug_alias_drug_id_source_name_alias_text_key             |        8192
+ drug_alias               | drug_alias_pkey                                           |        8192
+ drug_company_map         | drug_company_map_drug_id_manufacturer_id_program_year_key |        8192
+ drug_company_map         | drug_company_map_pkey                                     |        8192
+ fda_drug_label           | fda_drug_label_pkey                                       |        8192
+ import_error             | import_error_pkey                                         |        8192
+ import_run               | import_run_pkey                                           |       16384
+ manufacturer             | manufacturer_cms_company_id_key                           |       57344
+ manufacturer             | manufacturer_pkey                                         |       49152
+ partd_provider_drug_year | partd_provider_drug_year_pkey                             |    90693632
+ partd_provider_drug_year | ppdy_peer                                                 |    13107200
+ partd_provider_year      | partd_provider_year_pkey                                  |     3276800
+ partd_provider_year      | ppy_peer_group                                            |     4816896
+ payment                  | payment_pkey                                              |    21864448
+ payment                  | payment_profile                                           |     7749632
+ payment                  | payment_source_record_id_key                              |    38838272
+ payment_product          | payment_product_drug                                      |     5013504
+ payment_product          | payment_product_pkey                                      |    22339584
+ provider                 | provider_name_trgm                                        |     5292032
+ provider                 | provider_pkey                                             |     3276800
+ provider_taxonomy        | provider_taxonomy_pkey                                    |        8192
+ recipient_match          | recipient_match_pkey                                      |     1703936
+ recipient_match          | rmatch_npi                                                |     1572864
+ recipient_match          | rmatch_pending                                            |       32768
+ review_audit             | review_audit_pkey                                         |        8192
+ source_release           | source_release_pkey                                       |       16384
+ source_release           | source_release_source_name_release_label_key              |       16384
+(31 rows)
+
+Minimum of one million rows in the main prescribing table
+ prescribing_rows | meets_minimum 
+------------------+---------------
+          1826785 | t
+(1 row)
+
+Recipient and product statuses are separate
+   table_name    | match_status |  rows  
+-----------------+--------------+--------
+ payment_product | pending      | 708208
+ recipient_match | approved     |  49479
+ recipient_match | pending      |    568
+(3 rows)
+
+Historical import timings, if logged. Empty or NULL means no recorded timing.
+ run_id | release_id |          started_at           |  status   | rows_seen | rows_loaded | elapsed_seconds 
+--------+------------+-------------------------------+-----------+-----------+-------------+-----------------
+      1 |          1 | 2026-12-11 17:28:25.898619-05 | succeeded |  15498687 |      972533 |                
+      2 |          2 | 2026-12-11 17:28:25.898619-05 | succeeded |   1416883 |      103255 |                
+      3 |          3 | 2026-12-11 17:28:25.898619-05 | succeeded |  28023892 |     1826785 |                
+(3 rows)
+
+COMMIT

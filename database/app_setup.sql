@@ -1,21 +1,15 @@
 -- PharmaTrail application layer: indexes, public views, roles, curator functions, demo accounts.
--- Run after schema.sql and database/load.psql. Safe to re-run.
+-- Run after schema.sql and database_load/load_data.psql, in a dedicated database.
+-- The build script supplies fresh local values. Existing role credentials are preserved.
+\getenv viewer_pass VIEWER_DB_PASSWORD
+\getenv curator_pass CURATOR_DB_PASSWORD
+\getenv demo_pass DEMO_PASSWORD
 
 \set ON_ERROR_STOP on
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;   -- bcrypt password hashes: crypt(pw, gen_salt('bf'))
 CREATE EXTENSION IF NOT EXISTS pg_trgm;    -- fast partial-name search
-
--- ---------------------------------------------------------------- indexes
--- Each one serves a query in database/queries.sql (see the comment on that query).
-CREATE INDEX IF NOT EXISTS provider_name_trgm      ON provider USING gin (full_name gin_trgm_ops);       -- V1
-CREATE INDEX IF NOT EXISTS ppdy_peer               ON partd_provider_drug_year (drug_id, program_year);   -- V5
-CREATE INDEX IF NOT EXISTS ppy_peer_group          ON partd_provider_year (program_year, specialty_2024, state_2024); -- V5
-CREATE INDEX IF NOT EXISTS rmatch_npi              ON recipient_match (matched_npi) WHERE match_status = 'approved'; -- V6
-CREATE INDEX IF NOT EXISTS rmatch_pending          ON recipient_match (last_name) WHERE match_status = 'pending';    -- C1
-CREATE INDEX IF NOT EXISTS payment_profile         ON payment (recipient_profile_id);                     -- V7, V8
-CREATE INDEX IF NOT EXISTS payment_product_drug    ON payment_product (drug_id);                          -- V8, V9
 
 -- ---------------------------------------------------------------- public (viewer) views
 -- The viewer role reads only these views plus the published Part D tables.
@@ -91,14 +85,16 @@ END;
 $$;
 
 -- ---------------------------------------------------------------- roles
-DO $$ BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pharmatrail_viewer') THEN
-        CREATE ROLE pharmatrail_viewer LOGIN PASSWORD 'viewer-local-only';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pharmatrail_curator') THEN
-        CREATE ROLE pharmatrail_curator LOGIN PASSWORD 'curator-local-only';
-    END IF;
-END $$;
+-- Use psql variables only as quoted SQL literals. Do not print the values.
+SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname='pharmatrail_viewer') AS make_viewer,
+       NOT EXISTS (SELECT FROM pg_roles WHERE rolname='pharmatrail_curator') AS make_curator
+\gset
+\if :make_viewer
+CREATE ROLE pharmatrail_viewer LOGIN PASSWORD :'viewer_pass';
+\endif
+\if :make_curator
+CREATE ROLE pharmatrail_curator LOGIN PASSWORD :'curator_pass';
+\endif
 
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, pharmatrail_viewer, pharmatrail_curator;
 REVOKE ALL ON FUNCTION curator_login(TEXT, TEXT) FROM PUBLIC;
@@ -121,12 +117,9 @@ GRANT EXECUTE ON FUNCTION curator_login(TEXT, TEXT) TO pharmatrail_curator;
 GRANT EXECUTE ON FUNCTION curator_decide_match(BIGINT, TEXT, TEXT, TEXT, TEXT, TEXT) TO pharmatrail_curator;
 
 -- ---------------------------------------------------------------- demo curator accounts
--- Passwords are listed in README_APP.md. Stored only as bcrypt hashes.
-INSERT INTO curator_user (email, password_hash) VALUES
-    ('anmol@pharmatrail.test',  crypt('trail-anmol-24',  gen_salt('bf', 10))),
-    ('arun@pharmatrail.test',   crypt('trail-arun-24',   gen_salt('bf', 10))),
-    ('aryan@pharmatrail.test',  crypt('trail-aryan-24',  gen_salt('bf', 10))),
-    ('swayam@pharmatrail.test', crypt('trail-swayam-24', gen_salt('bf', 10)))
+-- One local demo account replaces the named team accounts. No hosted passwords ship here.
+INSERT INTO curator_user (email, password_hash)
+VALUES ('demo@pharmatrail.test', crypt(:'demo_pass', gen_salt('bf')))
 ON CONFLICT (email) DO NOTHING;
 
 -- ---------------------------------------------------------------- import runs
@@ -143,4 +136,9 @@ WHERE NOT EXISTS (SELECT 1 FROM import_run)
 ORDER BY s.release_id;
 
 COMMIT;
-ANALYZE;
+-- The optional benchmark takes its baseline with the schema's constraint indexes only.
+\if :{?defer_indexes}
+\echo Run database/indexes.sql after the baseline.
+\else
+\ir indexes.sql
+\endif
